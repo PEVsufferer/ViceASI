@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ViceASI VERSION 1.0.0 LANGUAGES CXX ASM_MASM)
+project(ViceASI VERSION 1.1.0 LANGUAGES CXX RC ASM_MASM)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "ViceASI is x64 only (configure with -A x64)")
@@ -48,7 +48,7 @@ function(add_proxy name)
     file(CONFIGURE OUTPUT "${gen}/thunks.asm"
         CONTENT "EXPORT_COUNT EQU ${index}\ninclude thunk.inc\n${thunks}END\n")
 
-    add_library(${name}_proxy SHARED src/loader.cpp "${gen}/thunks.asm" "${gen}/proxy.def")
+    add_library(${name}_proxy SHARED src/loader.cpp src/proxy.rc "${gen}/thunks.asm" "${gen}/proxy.def")
     # Proxies go in their own folder so no build tool picks them up by accident.
     set_target_properties(${name}_proxy PROPERTIES
         OUTPUT_NAME ${name}
@@ -68,6 +68,20 @@ add_proxy(dinput8)
 add_proxy(winmm)
 add_proxy(version)
 
+# ---------------------------------------------------------------- setup
+add_library(setup_core STATIC src/setup_core.cpp)
+target_include_directories(setup_core PUBLIC src)
+target_compile_options(setup_core PRIVATE ${WARNINGS})
+
+add_executable(ViceASI-Setup WIN32 src/setup_gui.cpp src/setup.rc src/setup.manifest)
+target_compile_options(ViceASI-Setup PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${WARNINGS}>)
+target_compile_definitions(ViceASI-Setup PRIVATE VICEASI_VERSION="${PROJECT_VERSION}")
+target_link_libraries(ViceASI-Setup PRIVATE setup_core user32 gdi32 gdiplus comdlg32 shell32 comctl32 ole32
+    dwmapi uxtheme)
+# setup.manifest states the UAC level itself. 0x800: the exe's own imports load from System32 only,
+# so a winmm.dll or version.dll sitting next to it (a game folder, Downloads) is never picked up.
+target_link_options(ViceASI-Setup PRIVATE /WX /MANIFESTUAC:NO /DEPENDENTLOADFLAG:0x800)
+
 # ---------------------------------------------------------------- tests
 enable_testing()
 
@@ -86,9 +100,16 @@ target_compile_options(viceasi_tests PRIVATE ${WARNINGS})
 # Imports version.dll statically, so the version proxy is exercised the way a game loads it.
 target_link_libraries(viceasi_tests PRIVATE version.lib dxguid.lib)
 
-foreach(scenario dinput8 winmm version ini nolog)
+add_executable(setup_core_tests tests/setup_core_tests.cpp)
+target_compile_options(setup_core_tests PRIVATE ${WARNINGS})
+target_link_libraries(setup_core_tests PRIVATE setup_core)
+target_compile_definitions(setup_core_tests PRIVATE VICEASI_FILE_VERSION=L"${PROJECT_VERSION}.0")
+add_test(NAME setup_core_tests COMMAND setup_core_tests $<TARGET_FILE:dinput8_proxy>)
+set_tests_properties(setup_core_tests PROPERTIES TIMEOUT 120)
+
+foreach(scenario dinput8 winmm version ini nolog empty chainload)
     set(proxy ${scenario})
-    if(scenario STREQUAL "ini" OR scenario STREQUAL "nolog")
+    if(scenario MATCHES "^(ini|nolog|empty|chainload)$")
         set(proxy dinput8)
     endif()
     # A second, different proxy is loaded too, to prove plugins still load only once.

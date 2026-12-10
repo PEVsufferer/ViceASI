@@ -11,25 +11,29 @@ A small, readable x64 ASI loader. Drop one DLL next to a game and it loads your 
 
 ## Install
 
-Download `ViceASI-v<version>-win64.zip` from the Releases page, then:
+Download `ViceASI-v<version>-win64.zip` from the Releases page and extract all of it.
 
-1. Copy **one** DLL into the folder that holds the game's `.exe`:
-   - `dinput8.dll` (recommended)
-   - `winmm.dll` or `version.dll`, if the game folder already has a `dinput8.dll` or the game never loads it
+**With Setup:** run `ViceASI-Setup.exe`. It looks for the game on your Desktop, in Downloads and in `C:\Games`; otherwise pick the game folder with **Browse...**. Choose a DLL name, click **Install / Update**, then add plugins with **+ Add .asi...** or by dropping them onto the window. Setup needs no admin rights and changes nothing outside the game folder.
+
+**By hand:**
+
+1. Copy **one** DLL from `dlls\` into the folder that holds the game's `.exe`:
+   - `winmm.dll` (recommended)
+   - `dinput8.dll` or `version.dll`, if the game folder already has a `winmm.dll` or the game never loads it
 2. Put your plugins (`VImenu.asi`, `ViceCam.asi`, `ViceMon.asi` or any other `.asi`) in `plugins\`, `scripts\` or next to the DLL.
 3. Start the game.
 
 ```
 Game\
 ├── game.exe
-├── dinput8.dll        ← ViceASI
+├── winmm.dll          ← ViceASI
 └── plugins\
     ├── VImenu.asi
     ├── ViceCam.asi
     └── ViceMon.asi
 ```
 
-To uninstall, delete the DLL.
+To uninstall, click **Uninstall** in Setup, or delete the DLL.
 
 Use ViceASI **or** VISE to load a given plugin, not both. ViceASI never calls `vise_plugin_init`, so `VImenu` and `ViceCam` run in `Standalone ASI` mode under it.
 
@@ -51,6 +55,8 @@ No configuration is needed. To change defaults, create `ViceASI.ini` next to the
 EnableLog=1
 ; Comma-separated folders, relative to the DLL, searched in this order
 PluginFolders=.,plugins,scripts
+; Same as [Chain] ProxyDLL below; ViceASI-Setup writes this one
+ChainLoad=
 
 [Chain]
 ; Another DLL to load before the plugins, e.g. ReShade under a different name
@@ -82,7 +88,7 @@ ctest --test-dir build -C Release --output-on-failure
 .\package_release.ps1
 ```
 
-The DLLs are written to `build\bin\`. The lists in [`exports/`](exports) define what each one forwards to the real DLL in the Windows system directory.
+The DLLs are written to `build\bin\`, and `ViceASI-Setup.exe` to `build\Release\`. The lists in [`exports/`](exports) define what each one forwards to the real DLL in the Windows system directory.
 
 ## License
 

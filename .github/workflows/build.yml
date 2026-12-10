@@ -47,6 +47,7 @@ jobs:
           subject-path: |
             dist/*.zip
             build/bin/*.dll
+            build/Release/ViceASI-Setup.exe
 
       - name: Publish release
         if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')

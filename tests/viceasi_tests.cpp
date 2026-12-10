@@ -139,14 +139,16 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     Put(ExePath(), game / L"game.exe");
     Put(proxy, game / proxy.filename());
     Put(second, game / second.filename());
-    // Copied out of alphabetical order on purpose.
-    for (const wchar_t* name : { L"b.asi", L"a.asi", L"plugins/c.asi", L"plugins/A.asi",
-                                 L"scripts/e.asi", L"scripts/d.asi" }) {
-        Put(plugin, game / name);
+    if (scenario != L"empty") {
+        // Copied out of alphabetical order on purpose.
+        for (const wchar_t* name : { L"b.asi", L"a.asi", L"plugins/c.asi", L"plugins/A.asi",
+                                     L"scripts/e.asi", L"scripts/d.asi" }) {
+            Put(plugin, game / name);
+        }
+        Put(plain, game / L"scripts/plain.asi");
+        std::ofstream(game / L"scripts/broken.asi") << "not a DLL";
+        std::ofstream(game / L"scripts/readme.txt") << "ignored";
     }
-    Put(plain, game / L"scripts/plain.asi");
-    std::ofstream(game / L"scripts/broken.asi") << "not a DLL";
-    std::ofstream(game / L"scripts/readme.txt") << "ignored";
     if (scenario != L"nolog") {
         std::ofstream(game / L"ViceASI.log") << "stale line from the last run\n";
     }
@@ -157,6 +159,10 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
             << "[General]\nPluginFolders=scripts, plugins ,missing\n[Chain]\nProxyDLL=chain\\chain.dll\n";
     } else if (scenario == L"nolog") {
         std::ofstream(game / L"ViceASI.ini") << "[General]\nEnableLog=0\n";
+    } else if (scenario == L"chainload") {
+        // The key ViceASI-Setup writes.
+        Put(plugin, game / L"dinput8_orig.dll");
+        std::ofstream(game / L"ViceASI.ini") << "[General]\nChainLoad=dinput8_orig.dll\n";
     }
 
     std::wstring command = L"\"" + (game / L"game.exe").wstring() + L"\" --game " +
@@ -182,7 +188,8 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     CloseHandle(process.hProcess);
 
     // Root, then plugins, then scripts; alphabetical in each; "A.asi" duplicates "a.asi".
-    const std::string expected = scenario == L"ini"
+    const std::string expected = scenario == L"empty" ? ""
+        : scenario == L"ini"
         ? "d.asi init\ne.asi init\nA.asi init\nc.asi init\n"
         : "a.asi init\nb.asi init\nc.asi init\nd.asi init\ne.asi init\n";
     const std::string events = ReadText(game / L"events.txt");
@@ -194,8 +201,11 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     };
     if (scenario == L"nolog") {
         Check(!fs::exists(game / L"ViceASI.log"), "EnableLog=0 writes no log");
+    } else if (scenario == L"empty") {
+        logHas("hint: no .asi plugins found. Put them in " + (game / L"plugins").string());
     } else {
         logHas("proxy: " + proxy.filename().string());
+        Check(log.find("hint:") == std::string::npos, "no hint when plugins exist");
         logHas("InitializeASI: invoked");
         Check(log.find("stale line") == std::string::npos, "log starts fresh each run");
         logHas("plain.asi\n  InitializeASI: not exported");
@@ -206,6 +216,9 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
             logHas("missing (not found)");
             logHas("done: 5 plugin(s) loaded");
         } else {
+            if (scenario == L"chainload") {
+                logHas("chain: loaded");
+            }
             logHas("skipped duplicate: ");
             logHas("done: 6 plugin(s) loaded");
         }

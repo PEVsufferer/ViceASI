@@ -186,8 +186,13 @@ void LoadEverything(HMODULE self) {
         return;
     }
 
-    const std::wstring chain = Trim(ReadIni(ini, L"Chain", L"ProxyDLL", L""));
-    if (!chain.empty()) {
+    // ProxyDLL is hand-written by users; ChainLoad is written by ViceASI-Setup.
+    for (const std::wstring& setting : { ReadIni(ini, L"Chain", L"ProxyDLL", L""),
+                                         ReadIni(ini, L"General", L"ChainLoad", L"") }) {
+        const std::wstring chain = Trim(setting);
+        if (chain.empty()) {
+            continue;
+        }
         const fs::path target = (dir / chain).lexically_normal();
         DWORD error = 0;
         if (LoadQuietly(target, error)) {
@@ -200,6 +205,7 @@ void LoadEverything(HMODULE self) {
     const std::wstring folders = ReadIni(ini, L"General", L"PluginFolders", L".,plugins,scripts");
     std::set<std::wstring, NoCase> seen;  // by file name: two copies of one mod must not both load
     size_t loaded = 0;
+    size_t found = 0;
     for (size_t start = 0; start <= folders.size();) {
         const size_t comma = std::min(folders.find(L',', start), folders.size());
         const std::wstring entry = Trim(folders.substr(start, comma - start));
@@ -212,12 +218,16 @@ void LoadEverything(HMODULE self) {
         const bool exists = fs::is_directory(folder, ec);
         Log(L"scan: " + folder.wstring() + (exists ? L"" : L" (not found)"));
         for (const fs::path& plugin : FindPlugins(folder)) {
+            ++found;
             if (!seen.insert(plugin.filename().wstring()).second) {
                 Log(L"skipped duplicate: " + plugin.wstring());
             } else if (LoadPlugin(plugin)) {
                 ++loaded;
             }
         }
+    }
+    if (found == 0) {
+        Log(L"hint: no .asi plugins found. Put them in " + (dir / L"plugins").wstring());
     }
     Log(L"done: " + std::to_wstring(loaded) + L" plugin(s) loaded");
     CloseLog();
