@@ -1,0 +1,243 @@
+// ViceASI: a proxy DLL that forwards to the real System32 DLL and loads *.asi plugins.
+#include <Windows.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+// ------------------------------------------------------------------ export forwarding
+
+extern "C" FARPROC g_real[];  // defined in thunk.inc
+
+namespace {
+
+const char* const kExports[] = {
+#include "exports.inc"
+};
+
+// Stands in for an export the real DLL on this Windows version doesn't have.
+INT_PTR MissingExport() {
+    SetLastError(ERROR_PROC_NOT_FOUND);
+    // dinput8 returns HRESULTs, where 0 would read as success.
+    return std::wstring_view(VICEASI_DLL) == L"dinput8.dll" ? static_cast<INT_PTR>(E_FAIL) : 0;
+}
+
+} // namespace
+
+// Called from assembly on the first use of each export. Safe to race: every caller
+// computes the same address.
+extern "C" FARPROC ViceResolve(unsigned index) {
+    wchar_t path[MAX_PATH + 32]{};
+    const UINT length = GetSystemDirectoryW(path, MAX_PATH);
+    FARPROC proc = nullptr;
+    if (length != 0 && length < MAX_PATH && wcscat_s(path, L"\\" VICEASI_DLL) == 0) {
+        if (const HMODULE real = LoadLibraryW(path)) {
+            proc = GetProcAddress(real, kExports[index]);
+        }
+    }
+    if (!proc) {
+        return reinterpret_cast<FARPROC>(&MissingExport);
+    }
+    g_real[index] = proc;
+    return proc;
+}
+
+// ------------------------------------------------------------------ plugin loading
+
+namespace {
+
+std::once_flag g_loadOnce;
+std::ofstream g_log;
+
+std::string Utf8(const std::wstring& text) {
+    const auto utf8 = fs::path(text).u8string();
+    return std::string(utf8.begin(), utf8.end());
+}
+
+void Log(const std::wstring& line) {
+    if (g_log.is_open()) {
+        g_log << Utf8(line) << std::endl;  // flushed, so a crashing plugin leaves a trail
+    }
+}
+
+fs::path ModulePath(HMODULE module) {
+    std::wstring buffer(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length < buffer.size()) {
+            buffer.resize(length);
+            return buffer;
+        }
+        buffer.resize(buffer.size() * 2);
+    }
+}
+
+std::wstring ReadIni(const fs::path& ini, const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
+    wchar_t value[1024]{};
+    GetPrivateProfileStringW(section, key, fallback, value, static_cast<DWORD>(std::size(value)), ini.c_str());
+    return value;
+}
+
+std::wstring Trim(const std::wstring& text) {
+    const size_t first = text.find_first_not_of(L" \t\"");
+    if (first == std::wstring::npos) {
+        return {};
+    }
+    return text.substr(first, text.find_last_not_of(L" \t\"") - first + 1);
+}
+
+bool LessNoCase(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+}
+
+struct NoCase {
+    bool operator()(const std::wstring& a, const std::wstring& b) const { return LessNoCase(a, b); }
+};
+
+std::vector<fs::path> FindPlugins(const fs::path& folder) {
+    std::vector<fs::path> found;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code typeError;
+        if (it->is_regular_file(typeError) &&
+            CompareStringOrdinal(it->path().extension().c_str(), -1, L".asi", -1, TRUE) == CSTR_EQUAL) {
+            found.push_back(it->path());
+        }
+    }
+    std::sort(found.begin(), found.end(), [](const fs::path& a, const fs::path& b) {
+        return LessNoCase(a.filename().wstring(), b.filename().wstring());
+    });
+    return found;
+}
+
+// LoadLibraryW without the system error dialog for broken or 32-bit DLLs.
+// On failure, `error` holds the reason.
+HMODULE LoadQuietly(const fs::path& path, DWORD& error) {
+    DWORD oldMode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &oldMode);
+    const HMODULE module = LoadLibraryW(path.c_str());
+    error = module ? ERROR_SUCCESS : GetLastError();
+    SetThreadErrorMode(oldMode, nullptr);
+    return module;
+}
+
+bool LoadPlugin(const fs::path& path) {
+    DWORD error = 0;
+    const HMODULE module = LoadQuietly(path, error);
+    if (!module) {
+        Log(L"failed: " + path.wstring() + L" (error " + std::to_wstring(error) + L")");
+        return false;
+    }
+    Log(L"loaded: " + path.wstring());
+    // Only InitializeASI. vise_plugin_init belongs to VISE.
+    if (const auto initialize = reinterpret_cast<void (*)()>(GetProcAddress(module, "InitializeASI"))) {
+        initialize();
+        Log(L"  InitializeASI: invoked");
+    } else {
+        Log(L"  InitializeASI: not exported");
+    }
+    return true;
+}
+
+void LoadEverything(HMODULE self) {
+    const fs::path selfPath = ModulePath(self);
+    const fs::path dir = selfPath.parent_path();
+    const fs::path ini = dir / L"ViceASI.ini";
+    const bool logging = GetPrivateProfileIntW(L"General", L"EnableLog", 1, ini.c_str()) != 0;
+
+    // With two proxies installed, only the first one in this process loads plugins.
+    // It owns the mutex until the log file exists, so the other can't be overwritten.
+    const std::wstring mutexName = L"Local\\ViceASI-" + std::to_wstring(GetCurrentProcessId());
+    const HANDLE mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());  // handle kept until exit
+    const bool another = GetLastError() == ERROR_ALREADY_EXISTS;
+    if (another) {
+        WaitForSingleObject(mutex, 5000);
+    }
+
+    if (logging) {
+        const fs::path logPath = dir / L"ViceASI.log";
+        if (!another) {
+            std::ofstream(logPath, std::ios::trunc);
+        }
+        g_log.open(logPath, std::ios::app);  // both proxies only ever append
+    }
+    ReleaseMutex(mutex);
+    Log(L"ViceASI " + fs::path(VICEASI_VERSION).wstring() + L" | proxy: " VICEASI_DLL L" | " + selfPath.wstring());
+    if (another) {
+        Log(L"skipped: another ViceASI proxy is already loading plugins");
+        g_log.close();
+        return;
+    }
+
+    const std::wstring chain = Trim(ReadIni(ini, L"Chain", L"ProxyDLL", L""));
+    if (!chain.empty()) {
+        const fs::path target = (dir / chain).lexically_normal();
+        DWORD error = 0;
+        if (LoadQuietly(target, error)) {
+            Log(L"chain: loaded " + target.wstring());
+        } else {
+            Log(L"chain: failed " + target.wstring() + L" (error " + std::to_wstring(error) + L")");
+        }
+    }
+
+    const std::wstring folders = ReadIni(ini, L"General", L"PluginFolders", L".,plugins,scripts");
+    std::set<std::wstring, NoCase> seen;  // by file name: two copies of one mod must not both load
+    size_t loaded = 0;
+    for (size_t start = 0; start <= folders.size();) {
+        const size_t comma = std::min(folders.find(L',', start), folders.size());
+        const std::wstring entry = Trim(folders.substr(start, comma - start));
+        start = comma + 1;
+        if (entry.empty()) {
+            continue;
+        }
+        const fs::path folder = (dir / entry).lexically_normal();
+        std::error_code ec;
+        const bool exists = fs::is_directory(folder, ec);
+        Log(L"scan: " + folder.wstring() + (exists ? L"" : L" (not found)"));
+        for (const fs::path& plugin : FindPlugins(folder)) {
+            if (!seen.insert(plugin.filename().wstring()).second) {
+                Log(L"skipped duplicate: " + plugin.wstring());
+            } else if (LoadPlugin(plugin)) {
+                ++loaded;
+            }
+        }
+    }
+    Log(L"done: " + std::to_wstring(loaded) + L" plugin(s) loaded");
+    g_log.close();
+}
+
+// Runs after DllMain has returned and the loader lock is free.
+DWORD WINAPI LoadThread(LPVOID self) {
+    std::call_once(g_loadOnce, [self] {
+        try {
+            LoadEverything(static_cast<HMODULE>(self));
+        } catch (const std::exception&) {
+            // Never take the game down because of the loader.
+        }
+    });
+    return 0;
+}
+
+} // namespace
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(module);
+        // Pin: we are never unloaded early, so there is nothing to tear down on detach.
+        HMODULE pinned = nullptr;
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+            reinterpret_cast<LPCWSTR>(&LoadThread),
+            &pinned);
+        if (HANDLE thread = CreateThread(nullptr, 0, LoadThread, module, 0, nullptr)) {
+            CloseHandle(thread);
+        }
+    }
+    return TRUE;
+}

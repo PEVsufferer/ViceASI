@@ -1,0 +1,7 @@
+# <ordinal> <name> of every export of System32\dinput8.dll ("-" = exported by ordinal only)
+1 DirectInput8Create
+2 DllCanUnloadNow
+3 DllGetClassObject
+4 DllRegisterServer
+5 DllUnregisterServer
+6 GetdfDIJoystick
