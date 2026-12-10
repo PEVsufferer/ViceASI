@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <mutex>
 #include <set>
 #include <string>
@@ -53,7 +52,7 @@ extern "C" FARPROC ViceResolve(unsigned index) {
 namespace {
 
 std::once_flag g_loadOnce;
-std::ofstream g_log;
+HANDLE g_log = INVALID_HANDLE_VALUE;
 
 std::string Utf8(const std::wstring& text) {
     const auto utf8 = fs::path(text).u8string();
@@ -61,8 +60,19 @@ std::string Utf8(const std::wstring& text) {
 }
 
 void Log(const std::wstring& line) {
-    if (g_log.is_open()) {
-        g_log << Utf8(line) << std::endl;  // flushed, so a crashing plugin leaves a trail
+    if (g_log != INVALID_HANDLE_VALUE) {
+        // One unbuffered write per line: a crashing plugin leaves a trail, and with
+        // FILE_APPEND_DATA two proxies can't overwrite each other's lines.
+        const std::string text = Utf8(line) + "\r\n";
+        DWORD written = 0;
+        WriteFile(g_log, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+    }
+}
+
+void CloseLog() {
+    if (g_log != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_log);
+        g_log = INVALID_HANDLE_VALUE;
     }
 }
 
@@ -163,15 +173,16 @@ void LoadEverything(HMODULE self) {
     if (logging) {
         const fs::path logPath = dir / L"ViceASI.log";
         if (!another) {
-            std::ofstream(logPath, std::ios::trunc);
+            DeleteFileW(logPath.c_str());  // each run starts a fresh log
         }
-        g_log.open(logPath, std::ios::app);  // both proxies only ever append
+        g_log = CreateFileW(logPath.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     }
     ReleaseMutex(mutex);
     Log(L"ViceASI " + fs::path(VICEASI_VERSION).wstring() + L" | proxy: " VICEASI_DLL L" | " + selfPath.wstring());
     if (another) {
         Log(L"skipped: another ViceASI proxy is already loading plugins");
-        g_log.close();
+        CloseLog();
         return;
     }
 
@@ -209,7 +220,7 @@ void LoadEverything(HMODULE self) {
         }
     }
     Log(L"done: " + std::to_wstring(loaded) + L" plugin(s) loaded");
-    g_log.close();
+    CloseLog();
 }
 
 // Runs after DllMain has returned and the loader lock is free.

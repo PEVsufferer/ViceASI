@@ -147,6 +147,9 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     Put(plain, game / L"scripts/plain.asi");
     std::ofstream(game / L"scripts/broken.asi") << "not a DLL";
     std::ofstream(game / L"scripts/readme.txt") << "ignored";
+    if (scenario != L"nolog") {
+        std::ofstream(game / L"ViceASI.log") << "stale line from the last run\n";
+    }
 
     if (scenario == L"ini") {
         Put(plugin, game / L"chain/chain.dll");
@@ -194,6 +197,7 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     } else {
         logHas("proxy: " + proxy.filename().string());
         logHas("InitializeASI: invoked");
+        Check(log.find("stale line") == std::string::npos, "log starts fresh each run");
         logHas("plain.asi\n  InitializeASI: not exported");
         logHas("broken.asi (error 193)");
         logHas("skipped: another ViceASI proxy");
