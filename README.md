@@ -1,6 +1,6 @@
 # ViceASI
 
-A small, readable x64 ASI loader. Drop one DLL next to a game and it loads your `.asi` plugins at startup.
+A small, readable x64 ASI loader with a native Setup & Plugin Manager. One DLL next to a game loads your `.asi` plugins at startup, and `ViceASI-Setup.exe` installs it for you.
 
 ## Why
 
@@ -11,15 +11,44 @@ A small, readable x64 ASI loader. Drop one DLL next to a game and it loads your 
 
 ## Install
 
-Download `ViceASI-v<version>-win64.zip` from the Releases page and extract all of it.
+Download `ViceASI-v<version>-win64.zip` from the [Releases page](https://github.com/PEVsufferer/ViceASI/releases/latest) and extract all of it:
 
-**With Setup:** run `ViceASI-Setup.exe`. It looks for the game on your Desktop, in Downloads and in `C:\Games`; otherwise pick the game folder with **Browse...**. Choose a DLL name, click **Install / Update**, then add plugins with **+ Add .asi...** or by dropping them onto the window. Setup needs no admin rights and changes nothing outside the game folder.
+```
+ViceASI-Setup.exe      ← Setup & Plugin Manager
+dlls\
+├── winmm.dll
+├── dinput8.dll
+└── version.dll
+SHA256SUMS.txt
+README.md
+LICENSE
+```
 
-**By hand:**
+Keep `dlls\` next to `ViceASI-Setup.exe`; Setup copies the DLL from there.
+
+### With Setup (recommended)
+
+1. Run `ViceASI-Setup.exe`.
+2. It searches your Desktop, Downloads and `C:\Games` for the game. If it doesn't find it, pick the game folder with **Browse...**.
+3. Keep `winmm.dll` selected, or choose another DLL name, and click **Install / Update**.
+4. Add plugins with **+ Add .asi...** or by dragging them onto the window. The switch on each row enables or disables a plugin.
+
+If the game folder already has a DLL with that name from another mod, Setup keeps it as `<name>_orig.dll` and chain-loads it. **Uninstall** removes ViceASI, puts that DLL back and leaves your plugins alone.
+
+Setup is a plain Win32 program: no admin rights, no network access, and it only changes files in the game folder.
+
+### By hand
 
 1. Copy **one** DLL from `dlls\` into the folder that holds the game's `.exe`:
    - `winmm.dll` (recommended)
    - `dinput8.dll` or `version.dll`, if the game folder already has a `winmm.dll` or the game never loads it
+
+   Don't overwrite a DLL that's already there. Either pick another name, or rename the existing one to `<name>_orig.dll` (e.g. `winmm_orig.dll`) and put this in `ViceASI.ini`:
+
+   ```ini
+   [General]
+   ChainLoad=winmm_orig.dll
+   ```
 2. Put your plugins (`VImenu.asi`, `ViceCam.asi`, `ViceMon.asi` or any other `.asi`) in `plugins\`, `scripts\` or next to the DLL.
 3. Start the game.
 
@@ -33,7 +62,7 @@ Game\
     └── ViceMon.asi
 ```
 
-To uninstall, click **Uninstall** in Setup, or delete the DLL.
+To uninstall by hand, delete the DLL. If you renamed another mod's DLL to `<name>_orig.dll`, rename it back and remove the `ChainLoad` line.
 
 Use ViceASI **or** VISE to load a given plugin, not both. ViceASI never calls `vise_plugin_init`, so `VImenu` and `ViceCam` run in `Standalone ASI` mode under it.
 
@@ -75,7 +104,15 @@ Read `ViceASI.log`. It lists every folder searched, every plugin loaded, whether
 | `error 126` | The plugin needs a DLL that Windows can't find. Put it next to the game's `.exe`. |
 | `error 193` | Not a 64-bit DLL. |
 
-Antivirus tools sometimes flag proxy DLLs. Compare your download with `SHA256SUMS.txt`, or build it yourself.
+## Verify your download
+
+Antivirus tools sometimes flag proxy DLLs. Each release includes a `SHA256SUMS.txt` with the checksum of the zip:
+
+```powershell
+Get-FileHash .\ViceASI-v<version>-win64.zip -Algorithm SHA256
+```
+
+The `SHA256SUMS.txt` inside the zip lists the checksum of every file in it. You can also build it yourself.
 
 ## Build from source
 
