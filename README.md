@@ -127,6 +127,15 @@ ctest --test-dir build -C Release --output-on-failure
 
 The DLLs are written to `build\bin\`, and `ViceASI-Setup.exe` to `build\Release\`. The lists in [`exports/`](exports) define what each one forwards to the real DLL in the Windows system directory.
 
+## More DirectX 12 & .asi Tools by PEVsufferer
+
+| Tool | What it does |
+| --- | --- |
+| **[ViceASI](https://github.com/PEVsufferer/ViceASI)** (this repo) | Small, auditable x64 `.asi` loader with a Setup & Plugin Manager. |
+| [ViceCam](https://github.com/PEVsufferer/ViceCam) | DirectX 12 freecam, teleport and benchmark-tour overlay for controller and keyboard/mouse. |
+| [ViceCrash](https://github.com/PEVsufferer/ViceCrash) | Crash catcher, D3D12 DRED GPU-fault analyzer and diagnostic viewer. |
+| [ViceMon](https://github.com/PEVsufferer/ViceMon) | In-process DirectX 12 performance overlay and FrameView-compatible CSV benchmarker. |
+
 ## License
 
 GNU GPL v3. See [LICENSE](LICENSE).
