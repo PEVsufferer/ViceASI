@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/banner.png" alt="ViceASI — part of ViceSuite" width="100%"></p>
 
-> Part of **ViceSuite**: **ViceASI** · [ViceCrash](https://github.com/PEVsufferer/ViceCrash) · [ViceMon](https://github.com/PEVsufferer/ViceMon) · [ViceCam](https://github.com/PEVsufferer/ViceCam) · [VImenu](https://github.com/PEVsufferer/VImenu). `ViceASI.log` lives in `%LOCALAPPDATA%\ViceSuite\ViceASI\`; `ViceASI.ini` stays beside the proxy DLL, where Setup writes it.
+> Part of **[ViceSuite](https://github.com/PEVsufferer/ViceSuite)**: **ViceASI** · [ViceCrash](https://github.com/PEVsufferer/ViceCrash) · [ViceMon](https://github.com/PEVsufferer/ViceMon) · [ViceCam](https://github.com/PEVsufferer/ViceCam) · [VImenu](https://github.com/PEVsufferer/VImenu). `ViceASI.log` lives in `%LOCALAPPDATA%\ViceSuite\ViceASI\`; `ViceASI.ini` stays beside the proxy DLL, where Setup writes it.
 
 # ViceASI
 
@@ -140,6 +140,7 @@ The DLLs are written to `build\bin\`, and `ViceASI-Setup.exe` to `build\Release\
 | [ViceCrash](https://github.com/PEVsufferer/ViceCrash) | Crash catcher, D3D12 DRED GPU-fault analyzer and diagnostic viewer. |
 | [ViceMon](https://github.com/PEVsufferer/ViceMon) | In-process DirectX 12 performance overlay and FrameView-compatible CSV benchmarker. |
 | [VImenu](https://github.com/PEVsufferer/VImenu) | Single-player, offline mod menu and trainer overlay for DirectX 12. |
+| [ViceSuite](https://github.com/PEVsufferer/ViceSuite) | Hub for all five: unified keymap, `%LOCALAPPDATA%\ViceSuite\` layout and the all-in-one bundle. |
 
 ## License
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ViceASI VERSION 1.1.0 LANGUAGES CXX RC ASM_MASM)
+project(ViceASI VERSION 1.2.0 LANGUAGES CXX RC ASM_MASM)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "ViceASI is x64 only (configure with -A x64)")
