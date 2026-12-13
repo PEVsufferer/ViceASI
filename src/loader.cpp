@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "pev_identity.hpp"
+
 namespace fs = std::filesystem;
 
 // ------------------------------------------------------------------ export forwarding
@@ -180,6 +182,7 @@ void LoadEverything(HMODULE self) {
     }
     ReleaseMutex(mutex);
     Log(L"ViceASI " + fs::path(VICEASI_VERSION).wstring() + L" | proxy: " VICEASI_DLL L" | " + selfPath.wstring());
+    Log(PEV_BANNER_W);
     if (another) {
         Log(L"skipped: another ViceASI proxy is already loading plugins");
         CloseLog();
@@ -249,6 +252,7 @@ DWORD WINAPI LoadThread(LPVOID self) {
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        (void)pev::AnchorIdentity();
         DisableThreadLibraryCalls(module);
         // Pin: we are never unloaded early, so there is nothing to tear down on detach.
         HMODULE pinned = nullptr;

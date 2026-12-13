@@ -12,10 +12,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "ProductName", "ViceASI"
-            VALUE "FileDescription", "ViceASI plugin loader"
+            VALUE "CompanyName", "PEVsufferer"
+            VALUE "FileDescription", "ViceASI plugin loader - https://github.com/PEVsufferer/ViceASI"
             VALUE "FileVersion", "1.1.0.0"
             VALUE "ProductVersion", "1.1.0.0"
-            VALUE "LegalCopyright", "GPL-3.0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 PEVsufferer - GPL-3.0"
         END
     END
     BLOCK "VarFileInfo"

@@ -25,6 +25,7 @@ using std::min;
 #include <vector>
 
 #include "setup_core.hpp"
+#include "pev_identity.hpp"
 
 namespace fs = std::filesystem;
 using Microsoft::WRL::ComPtr;
@@ -1285,6 +1286,7 @@ LRESULT CALLBACK WndProc(HWND wnd, UINT message, WPARAM wp, LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int show) {
+    (void)pev::AnchorIdentity();
     // DLLs loaded by name come from System32 only, never from the folder setup was started in.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {
