@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Usage: setup_core_tests <built ViceASI proxy dll>
 #include "setup_core.hpp"
 

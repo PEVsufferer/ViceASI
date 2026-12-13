@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Who made this binary and where its source is, kept in a read-only PE section of its own
 // (.pevinfo) so any PE viewer can read it. VICEASI_VERSION comes from CMake.

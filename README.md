@@ -1,3 +1,7 @@
+<p align="center"><img src="assets/banner.png" alt="ViceASI — part of ViceSuite" width="100%"></p>
+
+> Part of **ViceSuite**: **ViceASI** · [ViceCrash](https://github.com/PEVsufferer/ViceCrash) · [ViceMon](https://github.com/PEVsufferer/ViceMon) · [ViceCam](https://github.com/PEVsufferer/ViceCam) · [VImenu](https://github.com/PEVsufferer/VImenu). `ViceASI.log` lives in `%LOCALAPPDATA%\ViceSuite\ViceASI\`; `ViceASI.ini` stays beside the proxy DLL, where Setup writes it.
+
 # ViceASI
 
 A small, readable x64 ASI loader with a native Setup & Plugin Manager. One DLL next to a game loads your `.asi` plugins at startup, and `ViceASI-Setup.exe` installs it for you.
@@ -80,7 +84,7 @@ No configuration is needed. To change defaults, create `ViceASI.ini` next to the
 
 ```ini
 [General]
-; Write ViceASI.log next to the DLL
+; Write ViceASI.log to %LOCALAPPDATA%\ViceSuite\ViceASI\
 EnableLog=1
 ; Comma-separated folders, relative to the DLL, searched in this order
 PluginFolders=.,plugins,scripts
@@ -96,7 +100,7 @@ ProxyDLL=
 
 ## Troubleshooting
 
-Read `ViceASI.log`. It lists every folder searched, every plugin loaded, whether `InitializeASI` ran, and the Windows error code for anything that failed.
+Read `%LOCALAPPDATA%\ViceSuite\ViceASI\ViceASI.log` (Setup's **View ViceASI.log** opens it). It lists every folder searched, every plugin loaded, whether `InitializeASI` ran, and the Windows error code for anything that failed.
 
 | In the log | Meaning |
 |---|---|

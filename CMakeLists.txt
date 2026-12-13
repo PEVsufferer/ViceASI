@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 set(WARNINGS /W4 /WX /permissive- /EHsc /utf-8)
+# One version source: project(VERSION) -> gen/version.h, read by proxy.rc and setup.rc.
+configure_file(src/version.h.in "${CMAKE_CURRENT_BINARY_DIR}/gen/version.h" @ONLY)
+include_directories("${CMAKE_CURRENT_BINARY_DIR}/gen")
 
 # One DLL per exports/<name>.txt. The list drives the .def file, the assembly thunks
 # and the name table the loader resolves against the real System32 DLL.

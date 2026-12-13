@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Usage: viceasi_tests <scenario> <proxy> <second proxy> <test plugin> <plain plugin> <export list>
 // Builds a fake game folder, then runs a copy of itself inside it as the "game".
 #include <Windows.h>
@@ -149,8 +150,12 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
         std::ofstream(game / L"scripts/broken.asi") << "not a DLL";
         std::ofstream(game / L"scripts/readme.txt") << "ignored";
     }
+    // The child inherits this: the loader logs to %LOCALAPPDATA%\ViceSuite\ViceASI, here inside the temp game.
+    SetEnvironmentVariableW(L"LOCALAPPDATA", game.c_str());
+    const fs::path logFile = game / L"ViceSuite" / L"ViceASI" / L"ViceASI.log";
     if (scenario != L"nolog") {
-        std::ofstream(game / L"ViceASI.log") << "stale line from the last run\n";
+        fs::create_directories(logFile.parent_path());
+        std::ofstream(logFile) << "stale line from the last run\n";
     }
 
     if (scenario == L"ini") {
@@ -195,12 +200,13 @@ int RunScenario(const std::wstring& scenario, const fs::path& proxy, const fs::p
     const std::string events = ReadText(game / L"events.txt");
     Check(events == expected, "InitializeASI once each, in order. Got:\n" + events);
 
-    const std::string log = ReadText(game / L"ViceASI.log");
+    const std::string log = ReadText(logFile);
     const auto logHas = [&](const std::string& text) {
         Check(log.find(text) != std::string::npos, "log contains '" + text + "'");
     };
     if (scenario == L"nolog") {
-        Check(!fs::exists(game / L"ViceASI.log"), "EnableLog=0 writes no log");
+        Check(!fs::exists(logFile), "EnableLog=0 writes no log");
+        Check(!fs::exists(game / L"ViceASI.log"), "nothing written beside the proxy");
     } else if (scenario == L"empty") {
         logHas("hint: no .asi plugins found. Put them in " + (game / L"plugins").string());
     } else {
