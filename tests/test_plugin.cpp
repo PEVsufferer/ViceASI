@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Dummy .asi: records each call next to the host executable as "<file name> <what>".
 #include <Windows.h>
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ViceASI-Setup: a dark, custom-painted Win32 front end for setup_core.
 // Every control is a real Win32 control (edit, buttons, list view), so the keyboard and
 // screen readers keep working; only the painting is custom.
@@ -25,6 +26,8 @@ using std::min;
 #include <vector>
 
 #include "setup_core.hpp"
+#include "pev_identity.hpp"
+#include "vicesuite.h"
 
 namespace fs = std::filesystem;
 using Microsoft::WRL::ComPtr;
@@ -1114,7 +1117,7 @@ void OnCommand(int id, int code) {
         break;
     }
     case kViewLog: {
-        const fs::path log = fs::path(g.target) / L"ViceASI.log";
+        const fs::path log = vicesuite::DataDir(L"ViceASI") / L"ViceASI.log";
         std::error_code ec;
         if (fs::exists(log, ec)) {
             OpenInShell(log);
@@ -1285,6 +1288,7 @@ LRESULT CALLBACK WndProc(HWND wnd, UINT message, WPARAM wp, LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int show) {
+    (void)pev::AnchorIdentity();
     // DLLs loaded by name come from System32 only, never from the folder setup was started in.
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {
@@ -1300,7 +1304,7 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     windowClass.lpfnWndProc = WndProc;
     windowClass.hInstance = instance;
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    windowClass.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    windowClass.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));  // assets/app.ico
     windowClass.lpszClassName = L"ViceASISetup";
     RegisterClassExW(&windowClass);
     const HWND wnd = CreateWindowExW(0, windowClass.lpszClassName, L"ViceASI Setup",
@@ -1310,6 +1314,8 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     if (!wnd) {
         return 1;
     }
+    SendMessageW(wnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(windowClass.hIcon));
+    SendMessageW(wnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(windowClass.hIcon));
     ShowWindow(wnd, show);
     UpdateWindow(wnd);
     SetFocus(g.path);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ViceASI: a proxy DLL that forwards to the real System32 DLL and loads *.asi plugins.
 #include <Windows.h>
 
@@ -7,6 +8,9 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#include "pev_identity.hpp"
+#include "vicesuite.h"
 
 namespace fs = std::filesystem;
 
@@ -171,7 +175,8 @@ void LoadEverything(HMODULE self) {
     }
 
     if (logging) {
-        const fs::path logPath = dir / L"ViceASI.log";
+        // %LOCALAPPDATA%\ViceSuite\ViceASI: the game folder may be read-only, and logs don't belong there.
+        const fs::path logPath = vicesuite::DataDir(L"ViceASI") / L"ViceASI.log";
         if (!another) {
             DeleteFileW(logPath.c_str());  // each run starts a fresh log
         }
@@ -180,6 +185,7 @@ void LoadEverything(HMODULE self) {
     }
     ReleaseMutex(mutex);
     Log(L"ViceASI " + fs::path(VICEASI_VERSION).wstring() + L" | proxy: " VICEASI_DLL L" | " + selfPath.wstring());
+    Log(PEV_BANNER_W);
     if (another) {
         Log(L"skipped: another ViceASI proxy is already loading plugins");
         CloseLog();
@@ -249,6 +255,7 @@ DWORD WINAPI LoadThread(LPVOID self) {
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        (void)pev::AnchorIdentity();
         DisableThreadLibraryCalls(module);
         // Pin: we are never unloaded early, so there is nothing to tear down on detach.
         HMODULE pinned = nullptr;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "setup_core.hpp"
 
 #include <Windows.h>
@@ -155,7 +156,9 @@ std::wstring ViceVersionResource(const fs::path& dll) {
         const auto data = static_cast<const wchar_t*>(loaded ? LockResource(loaded) : nullptr);
         if (data) {
             const std::wstring_view text(data, SizeofResource(module, found) / sizeof(wchar_t));
-            if (VersionString(text, std::wstring_view(L"ProductName\0", 12)) == L"ViceASI") {
+            // "ViceASI (ViceSuite)" from 1.1 on; plain "ViceASI" for DLLs older Setups installed.
+            const std::wstring product = VersionString(text, std::wstring_view(L"ProductName\0", 12));
+            if (product == L"ViceASI" || product == L"ViceASI (ViceSuite)") {
                 version = VersionString(text, std::wstring_view(L"FileVersion\0", 12));
                 if (version.empty()) {
                     version = L"unknown";

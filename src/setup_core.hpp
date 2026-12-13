@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Install logic behind ViceASI-Setup. No UI here; every function is safe to call from a GUI.
 #pragma once
 

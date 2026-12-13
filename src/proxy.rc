@@ -1,9 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Shared by the three proxy DLLs. Setup recognises its own DLLs by ProductName.
 #include <winver.h>
+#include "version.h"
+
+1 ICON VICESUITE_ICON
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,1,0,0
- PRODUCTVERSION 1,1,0,0
+ FILEVERSION VICESUITE_VER_MAJOR,VICESUITE_VER_MINOR,VICESUITE_VER_PATCH,0
+ PRODUCTVERSION VICESUITE_VER_MAJOR,VICESUITE_VER_MINOR,VICESUITE_VER_PATCH,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_DLL
 BEGIN
@@ -11,11 +15,12 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "ProductName", "ViceASI"
-            VALUE "FileDescription", "ViceASI plugin loader"
-            VALUE "FileVersion", "1.1.0.0"
-            VALUE "ProductVersion", "1.1.0.0"
-            VALUE "LegalCopyright", "GPL-3.0"
+            VALUE "ProductName", VICESUITE_PRODUCT
+            VALUE "CompanyName", VICESUITE_COMPANY
+            VALUE "FileDescription", "ViceASI plugin loader - https://github.com/PEVsufferer/ViceASI"
+            VALUE "FileVersion", VICESUITE_VER_STR
+            VALUE "ProductVersion", VICESUITE_VER_STR
+            VALUE "LegalCopyright", "Copyright (C) 2026 PEVsufferer - GPL-3.0-or-later"
         END
     END
     BLOCK "VarFileInfo"
