@@ -150,3 +150,5 @@ The DLLs are written to `build\bin\`, and `ViceASI-Setup.exe` to `build\Release\
 ## License
 
 GNU GPL v3. See [LICENSE](LICENSE).
+
+Free & open source forever — if you'd like to help cover dev costs or buy me a coffee, [Ko-fi](https://ko-fi.com/devsott) is open (totally optional!).
