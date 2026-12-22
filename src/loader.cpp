@@ -166,13 +166,27 @@ void LoadEverything(HMODULE self) {
     const bool logging = GetPrivateProfileIntW(L"General", L"EnableLog", 1, ini.c_str()) != 0;
 
     // With two proxies installed, only the first one in this process loads plugins.
-    // It owns the mutex until the log file exists, so the other can't be overwritten.
+    // The mutex handle stays open until process exit (so later proxies still see it),
+    // and ownership is held until this proxy finishes logging so concurrent proxies
+    // never interleave lines in ViceASI.log.
     const std::wstring mutexName = L"Local\\ViceASI-" + std::to_wstring(GetCurrentProcessId());
     const HANDLE mutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());  // handle kept until exit
-    const bool another = GetLastError() == ERROR_ALREADY_EXISTS;
+    const bool another = mutex != nullptr && GetLastError() == ERROR_ALREADY_EXISTS;
+    bool ownsMutex = mutex != nullptr && !another;
     if (another) {
-        WaitForSingleObject(mutex, 5000);
+        const DWORD wait = WaitForSingleObject(mutex, 30000);
+        ownsMutex = (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED);
     }
+    struct MutexReleaser {
+        HANDLE handle;
+        bool owned;
+        MutexReleaser(HANDLE h, bool o) : handle(h), owned(o) {}
+        ~MutexReleaser() {
+            if (owned && handle) {
+                ReleaseMutex(handle);
+            }
+        }
+    } releaseGuard(mutex, ownsMutex);
 
     if (logging) {
         // %LOCALAPPDATA%\ViceSuite\ViceASI: the game folder may be read-only, and logs don't belong there.
@@ -183,12 +197,14 @@ void LoadEverything(HMODULE self) {
         g_log = CreateFileW(logPath.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
                             nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     }
-    ReleaseMutex(mutex);
+    struct LogCloser {
+        ~LogCloser() { CloseLog(); }
+    } closeLogGuard;
+
     Log(L"ViceASI " + fs::path(VICEASI_VERSION).wstring() + L" | proxy: " VICEASI_DLL L" | " + selfPath.wstring());
     Log(PEV_BANNER_W);
     if (another) {
         Log(L"skipped: another ViceASI proxy is already loading plugins");
-        CloseLog();
         return;
     }
 
@@ -236,7 +252,6 @@ void LoadEverything(HMODULE self) {
         Log(L"hint: no .asi plugins found. Put them in " + (dir / L"plugins").wstring());
     }
     Log(L"done: " + std::to_wstring(loaded) + L" plugin(s) loaded");
-    CloseLog();
 }
 
 // Runs after DllMain has returned and the loader lock is free.
