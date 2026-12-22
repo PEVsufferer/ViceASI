@@ -15,8 +15,9 @@ $layout = [ordered]@{
     "dlls/dinput8.dll"  = "build/bin/dinput8.dll"
     "dlls/winmm.dll"    = "build/bin/winmm.dll"
     "dlls/version.dll"  = "build/bin/version.dll"
-    "LICENSE"           = "LICENSE"
-    "README.md"         = "README.md"
+    "LICENSE"                 = "LICENSE"
+    "THIRD_PARTY_NOTICES.md"  = "THIRD_PARTY_NOTICES.md"
+    "README.md"               = "README.md"
 }
 
 $dist = Join-Path $root "dist"

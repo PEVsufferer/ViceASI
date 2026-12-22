@@ -26,6 +26,7 @@ dlls\
 SHA256SUMS.txt
 README.md
 LICENSE
+THIRD_PARTY_NOTICES.md
 ```
 
 Keep `dlls\` next to `ViceASI-Setup.exe`; Setup copies the DLL from there.
@@ -108,15 +109,18 @@ Read `%LOCALAPPDATA%\ViceSuite\ViceASI\ViceASI.log` (Setup's **View ViceASI.log*
 | `error 126` | The plugin needs a DLL that Windows can't find. Put it next to the game's `.exe`. |
 | `error 193` | Not a 64-bit DLL. |
 
-## Verify your download
+## Security & Verification
 
-Antivirus tools sometimes flag proxy DLLs. Each release includes a `SHA256SUMS.txt` with the checksum of the zip:
+- **Offline, single-player only:** ViceASI and `ViceASI-Setup.exe` contain no networking code, no telemetry, and no injection (`OpenProcess` / `CreateRemoteThread`). Do not use it online or alongside anti-cheat software.
+- **License:** Licensed under **GPL-3.0-or-later** (see [LICENSE](LICENSE)); build/runtime component notes are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Verify downloads:** Antivirus tools sometimes flag proxy DLLs. Every release includes `SHA256SUMS.txt` (plus a per-file `SHA256SUMS.txt` inside the archive) and GitHub build-provenance attestations:
 
 ```powershell
 Get-FileHash .\ViceASI-v<version>-win64.zip -Algorithm SHA256
+gh attestation verify .\ViceASI-v<version>-win64.zip --owner PEVsufferer
 ```
 
-The `SHA256SUMS.txt` inside the zip lists the checksum of every file in it. You can also build it yourself.
+You can also audit the source and build it yourself below.
 
 ## Build from source
 
